@@ -53,6 +53,7 @@
         backlog: document.getElementById('backlog'),
         backlogValue: document.getElementById('backlogValue'),
         completionist: document.getElementById('completionist'),
+        formError: document.getElementById('form-error'),
         calculateBtn: document.getElementById('calculateBtn'),
         resetBtn: document.getElementById('resetBtn'),
         resultSection: document.getElementById('resultSection'),
@@ -64,50 +65,6 @@
         scoreItems: document.getElementById('scoreItems'),
         finalScore: document.getElementById('finalScore')
     };
-
-    // ========================================
-    // ANTI-COPY PROTECTION
-    // ========================================
-    function initProtection() {
-        // Disable right-click context menu
-        document.addEventListener('contextmenu', function(e) {
-            e.preventDefault();
-            return false;
-        });
-
-        // Disable text selection on body
-        document.body.classList.add('no-select');
-
-        // Disable common keyboard shortcuts for copying/viewing source
-        document.addEventListener('keydown', function(e) {
-            // Ctrl+U (View Source), Ctrl+S (Save), Ctrl+Shift+I (DevTools)
-            if (e.ctrlKey && (e.key === 'u' || e.key === 'U' || e.key === 's' || e.key === 'S')) {
-                e.preventDefault();
-                return false;
-            }
-            // Ctrl+Shift+I, Ctrl+Shift+J (DevTools)
-            if (e.ctrlKey && e.shiftKey && (e.key === 'I' || e.key === 'i' || e.key === 'J' || e.key === 'j')) {
-                e.preventDefault();
-                return false;
-            }
-            // F12 (DevTools)
-            if (e.key === 'F12') {
-                e.preventDefault();
-                return false;
-            }
-        });
-
-        // Disable drag and drop
-        document.addEventListener('dragstart', function(e) {
-            e.preventDefault();
-            return false;
-        });
-
-        // Console warning
-        console.log('%c⚠️ Stop!', 'color: #ef4444; font-size: 40px; font-weight: bold;');
-        console.log('%cThis is a browser feature intended for developers.', 'font-size: 16px;');
-        console.log('%c© worthit.geeknite.com - All Rights Reserved', 'color: #6366f1; font-size: 14px;');
-    }
 
     // ========================================
     // SLIDER HANDLERS
@@ -125,31 +82,39 @@
     // ========================================
     // INPUT VALIDATION
     // ========================================
+    const hourFields = [
+        [DOM.hoursPlayed, 'hours already played'],
+        [DOM.hoursRemaining, 'estimated hours remaining']
+    ];
+
+    function clearValidation() {
+        DOM.formError.textContent = '';
+        for (const [input] of hourFields) {
+            input.closest('.input-group').classList.remove('error');
+            input.removeAttribute('aria-invalid');
+            input.removeAttribute('aria-describedby');
+        }
+    }
+
     function validateInputs() {
-        let isValid = true;
+        clearValidation();
         const errors = [];
+        let firstInvalid;
 
-        // Reset error states
-        document.querySelectorAll('.input-group').forEach(group => {
-            group.classList.remove('error');
-        });
-
-        const hoursPlayed = parseFloat(DOM.hoursPlayed.value);
-        const hoursRemaining = parseFloat(DOM.hoursRemaining.value);
-
-        if (isNaN(hoursPlayed) || hoursPlayed < 0) {
-            DOM.hoursPlayed.closest('.input-group').classList.add('error');
-            errors.push('Please enter valid hours played');
-            isValid = false;
+        for (const [input, name] of hourFields) {
+            if (input.validity.valid) continue;
+            errors.push(`Enter ${name} from 0 to 9999 in half-hour increments.`);
+            input.closest('.input-group').classList.add('error');
+            input.setAttribute('aria-invalid', 'true');
+            input.setAttribute('aria-describedby', 'form-error');
+            firstInvalid ??= input;
         }
 
-        if (isNaN(hoursRemaining) || hoursRemaining < 0) {
-            DOM.hoursRemaining.closest('.input-group').classList.add('error');
-            errors.push('Please enter valid hours remaining');
-            isValid = false;
+        if (firstInvalid) {
+            DOM.formError.textContent = errors.join(' ');
+            firstInvalid.focus();
         }
-
-        return { isValid, errors };
+        return !firstInvalid;
     }
 
     // ========================================
@@ -364,31 +329,27 @@
 
         // Show result section
         DOM.resultSection.classList.remove('hidden');
-
-        // Scroll to results
-        DOM.resultSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
 
     // ========================================
     // EVENT HANDLERS
     // ========================================
-    function handleCalculate() {
-        const validation = validateInputs();
-        
-        if (!validation.isValid) {
-            return;
-        }
-
-        const inputs = {
-            hoursPlayed: parseFloat(DOM.hoursPlayed.value) || 0,
-            hoursRemaining: parseFloat(DOM.hoursRemaining.value) || 0,
+    function calculateFromForm() {
+        return calculateDecision({
+            hoursPlayed: DOM.hoursPlayed.valueAsNumber,
+            hoursRemaining: DOM.hoursRemaining.valueAsNumber,
             enjoyment: parseInt(DOM.enjoyment.value, 10),
             backlog: parseInt(DOM.backlog.value, 10),
             completionist: DOM.completionist.checked
-        };
+        });
+    }
 
-        const result = calculateDecision(inputs);
+    function handleCalculate() {
+        if (!validateInputs()) return;
+
+        const result = calculateFromForm();
         displayResults(result);
+        DOM.resultTitle.focus();
 
         // Analytics placeholder (ready for Google Analytics, Plausible, etc.)
         if (typeof gtag !== 'undefined') {
@@ -410,27 +371,28 @@
         DOM.backlogValue.textContent = '5';
         DOM.completionist.checked = false;
 
-        // Clear error states
-        document.querySelectorAll('.input-group').forEach(group => {
-            group.classList.remove('error');
-        });
+        clearValidation();
 
         // Hide results
         DOM.resultSection.classList.add('hidden');
 
-        // Scroll to top
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+        DOM.hoursPlayed.focus();
     }
 
     // ========================================
     // INITIALIZATION
     // ========================================
     function init() {
-        initProtection();
         initSliders();
 
         DOM.calculateBtn.addEventListener('click', handleCalculate);
         DOM.resetBtn.addEventListener('click', handleReset);
+        DOM.completionist.addEventListener('change', function() {
+            if (DOM.resultSection.classList.contains('hidden')) return;
+            if (hourFields.every(([input]) => input.validity.valid)) {
+                displayResults(calculateFromForm());
+            }
+        });
 
         // Allow Enter key to trigger calculation
         document.querySelectorAll('input[type="number"]').forEach(input => {
@@ -441,22 +403,10 @@
             });
         });
 
-        // The footer's copyright year. Written here rather than into the HTML so it
-        // cannot become the one fixed year in the house -- a literal would go stale
-        // on 1 January with nobody looking at it. The host name stays in the markup,
-        // because the integrity check below reads it from the same element.
         const yearEl = document.getElementById('footer-year');
         if (yearEl) {
             yearEl.textContent = String(new Date().getFullYear());
         }
-
-        // Integrity check
-        (function() {
-            const marker = document.querySelector('.copyright');
-            if (!marker || !marker.textContent.includes('worthit.geeknite.com')) {
-                document.body.innerHTML = '<div style="padding:50px;text-align:center;"><h1>⚠️ Unauthorized Copy</h1><p>This application is licensed to worthit.geeknite.com</p></div>';
-            }
-        })();
     }
 
     // Start the app when DOM is ready

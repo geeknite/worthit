@@ -69,14 +69,6 @@ body {
     background-position: center center;
 }
 
-/* Anti-copy styles */
-body.no-select {
-    -webkit-user-select: none;
-    -moz-user-select: none;
-    -ms-user-select: none;
-    user-select: none;
-}
-
 /* App Container */
 .app-container {
     max-width: 680px;
@@ -201,7 +193,7 @@ body.no-select {
 .input-suffix {
     position: absolute;
     right: 1rem;
-    color: var(--text-muted);
+    color: var(--text-secondary);
     font-size: 0.9rem;
     pointer-events: none;
 }
@@ -290,7 +282,7 @@ input[type="number"] {
     display: flex;
     justify-content: space-between;
     font-size: 0.75rem;
-    color: var(--text-muted);
+    color: var(--text-secondary);
     text-transform: uppercase;
     letter-spacing: 0.05em;
 }
@@ -320,7 +312,15 @@ input[type="number"] {
 }
 
 .checkbox-label input {
-    display: none;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+}
+
+.checkbox-label input:focus-visible + .checkmark {
+    outline: 2px solid var(--accent-secondary);
+    outline-offset: 3px;
 }
 
 .checkmark {
@@ -360,7 +360,7 @@ input[type="number"] {
 
 .checkbox-hint {
     font-size: 0.85rem;
-    color: var(--text-muted);
+    color: var(--text-secondary);
     font-style: italic;
 }
 
@@ -741,6 +741,15 @@ input[type="number"] {
 }
 
 /* Validation Styles */
+.form-error {
+    color: #fca5a5;
+    margin: 0;
+}
+
+.form-error:not(:empty) {
+    margin-top: 1rem;
+}
+
 .input-group.error input {
     border-color: var(--abandon-color);
     animation: shake 0.3s ease;

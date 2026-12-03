@@ -121,16 +121,17 @@
                 <!-- Completionist Mode -->
                 <div class="checkbox-group">
                     <label class="checkbox-label">
-                        <input type="checkbox" id="completionist">
-                        <span class="checkmark"></span>
+                        <input type="checkbox" id="completionist" aria-labelledby="completionist-label" aria-describedby="completionist-hint">
+                        <span class="checkmark" aria-hidden="true"></span>
                         <span class="checkbox-text">
                             <span class="label-icon">🏆</span>
-                            Completionist Mode
-                            <span class="checkbox-hint">I need to see the credits roll</span>
+                            <span id="completionist-label">Completionist Mode</span>
+                            <span class="checkbox-hint" id="completionist-hint">I need to see the credits roll</span>
                         </span>
                     </label>
                 </div>
 
+                <p id="form-error" class="form-error" role="alert"></p>
                 <!-- Calculate Button -->
                 <button type="button" class="calculate-btn" id="calculateBtn">
                     <span class="btn-text">Analyze My Situation</span>
@@ -143,16 +144,13 @@
                 <div class="result-card" id="resultCard">
                     <div class="result-header">
                         <span class="result-icon" id="resultIcon">🎯</span>
-                        <h2 class="result-title" id="resultTitle">Verdict</h2>
+                        <h2 class="result-title" id="resultTitle" tabindex="-1" aria-describedby="recommendation">Verdict</h2>
                     </div>
                     
-                    <div class="recommendation" id="recommendation">
-                        <!-- Filled dynamically -->
+                    <div aria-live="polite" aria-atomic="true">
+                        <div class="recommendation" id="recommendation"></div>
+                        <p class="result-explanation" id="resultExplanation"></p>
                     </div>
-                    
-                    <p class="result-explanation" id="resultExplanation">
-                        <!-- Filled dynamically -->
-                    </p>
 
                     <!-- Score Breakdown -->
                     <div class="score-breakdown" id="scoreBreakdown">
@@ -263,10 +261,7 @@
                 <a href="/legal.html">Legal notice</a>
             </p>
 
-            <!-- The year is written by the browser (app.js). A literal was the one
-                 fixed year in the house and would go stale on 1 January unnoticed.
-                 The host name stays in the markup: app.js's integrity check reads
-                 this element's textContent and looks for it. -->
+            <!-- The browser writes the year so it stays current. -->
             <p class="copyright">&copy; <span id="footer-year"></span> worthit.geeknite.com</p>
             <p class="license">
                 <a href="https://creativecommons.org/licenses/by-nc/4.0/" target="_blank" rel="noopener noreferrer">
