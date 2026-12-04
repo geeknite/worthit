@@ -18,11 +18,6 @@ Content-Signal: search=yes, ai-input=yes, ai-train=no
 # Aquest site es GitHub Pages sense Cloudflare al davant, o sigui que aqui
 # aquestes linies son l'unic mecanisme que hi ha: les respecta qui vol. Als set
 # sites proxied hi ha una regla de Cloudflare al darrere que les fa complir.
-#
-# No hi ha linia Sitemap: aquest repo no en genera cap. El site es una sola
-# pagina (index.html) i un sitemap d'una URL no diu res que el crawler no vegi
-# ja des de l'arrel. Si algun dia creix, que el generi el build i que la linia
-# porti el nom del que el build emet -- no la copiis d'un repo germa.
 
 User-agent: GPTBot
 Disallow: /
@@ -45,7 +40,7 @@ Disallow: /
 User-agent: Bytespider
 Disallow: /
 
-# El sitemap es un fitxer estatic del repo (una sola URL: aquest site es una
-# sola pagina). No serveix per a descobrir res -- serveix per a poder-lo donar
-# d'alta a Search Console i veure si Google el llegeix.
+# El sitemap es un fitxer estatic del repo (les tres pagines publiques). No
+# serveix per a descobrir res -- serveix per a poder-lo donar d'alta a Search
+# Console i veure si Google el llegeix.
 Sitemap: https://worthit.geeknite.com/sitemap.xml
