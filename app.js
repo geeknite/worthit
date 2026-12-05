@@ -56,6 +56,7 @@
         formError: document.getElementById('form-error'),
         calculateBtn: document.getElementById('calculateBtn'),
         resetBtn: document.getElementById('resetBtn'),
+        shareBtn: document.getElementById('shareBtn'),
         resultSection: document.getElementById('resultSection'),
         resultCard: document.getElementById('resultCard'),
         resultIcon: document.getElementById('resultIcon'),
@@ -349,6 +350,7 @@
 
         const result = calculateFromForm();
         displayResults(result);
+        updateUrl();
         DOM.resultTitle.focus();
 
         // Analytics placeholder (ready for Google Analytics, Plausible, etc.)
@@ -358,6 +360,89 @@
                 'event_label': result.recommendation,
                 'value': result.score
             });
+        }
+    }
+
+    // ========================================
+    // SHARING (inputs encoded in the URL query)
+    // ========================================
+    function buildShareUrl() {
+        const params = new URLSearchParams({
+            p: DOM.hoursPlayed.value,
+            r: DOM.hoursRemaining.value,
+            e: DOM.enjoyment.value,
+            b: DOM.backlog.value,
+            c: DOM.completionist.checked ? '1' : '0'
+        });
+        return location.origin + location.pathname + '?' + params.toString();
+    }
+
+    function updateUrl() {
+        try {
+            history.replaceState(null, '', buildShareUrl());
+        } catch (e) {
+            // replaceState can be blocked (e.g. file://); sharing still works
+        }
+    }
+
+    function readNumber(params, key, min, max) {
+        const raw = params.get(key);
+        if (raw === null || raw.trim() === '') return null;
+        const n = Number(raw);
+        return isFinite(n) && n >= min && n <= max ? n : null;
+    }
+
+    function loadFromUrl() {
+        const params = new URLSearchParams(location.search);
+        const p = readNumber(params, 'p', 0, 9999);
+        const r = readNumber(params, 'r', 0, 9999);
+        const e = readNumber(params, 'e', 1, 10);
+        const b = readNumber(params, 'b', 1, 10);
+        if (p === null || r === null || e === null || b === null) return;
+
+        DOM.hoursPlayed.value = p;
+        DOM.hoursRemaining.value = r;
+        DOM.enjoyment.value = Math.round(e);
+        DOM.enjoymentValue.textContent = String(Math.round(e));
+        DOM.backlog.value = Math.round(b);
+        DOM.backlogValue.textContent = String(Math.round(b));
+        DOM.completionist.checked = params.get('c') === '1';
+
+        if (validateInputs()) {
+            displayResults(calculateFromForm());
+        }
+    }
+
+    function showCopied() {
+        const original = DOM.shareBtn.textContent;
+        DOM.shareBtn.textContent = 'Link copied';
+        setTimeout(function() {
+            DOM.shareBtn.textContent = original;
+        }, 2000);
+    }
+
+    function copyLink(url) {
+        if (!navigator.clipboard || !navigator.clipboard.writeText) return;
+        navigator.clipboard.writeText(url).then(showCopied).catch(function() {});
+    }
+
+    function handleShare() {
+        const url = buildShareUrl();
+        const text = 'Is it worth finishing this game? My verdict: ' +
+            DOM.recommendation.textContent.trim();
+
+        if (navigator.share) {
+            navigator.share({
+                title: 'Is It Worth Finishing?',
+                text: text,
+                url: url
+            }).catch(function(err) {
+                // Dialog closed by the user: do not touch the clipboard
+                if (err && err.name === 'AbortError') return;
+                copyLink(url);
+            });
+        } else {
+            copyLink(url);
         }
     }
 
@@ -376,6 +461,10 @@
         // Hide results
         DOM.resultSection.classList.add('hidden');
 
+        try {
+            history.replaceState(null, '', location.pathname);
+        } catch (e) {}
+
         DOM.hoursPlayed.focus();
     }
 
@@ -387,6 +476,7 @@
 
         DOM.calculateBtn.addEventListener('click', handleCalculate);
         DOM.resetBtn.addEventListener('click', handleReset);
+        DOM.shareBtn.addEventListener('click', handleShare);
         DOM.completionist.addEventListener('change', function() {
             if (DOM.resultSection.classList.contains('hidden')) return;
             if (hourFields.every(([input]) => input.validity.valid)) {
@@ -407,6 +497,8 @@
         if (yearEl) {
             yearEl.textContent = String(new Date().getFullYear());
         }
+
+        loadFromUrl();
     }
 
     // Start the app when DOM is ready
