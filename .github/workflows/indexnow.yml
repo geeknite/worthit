@@ -4,8 +4,8 @@
 # search engine that a page exists -- everything waits for a crawler, and the
 # only path in is the sibling footer.
 #
-# Why weekly rather than daily: the sitemap lists 3 fixed pages that move only
-# when somebody edits the HTML. Re-announcing the same 3 URLs every morning is
+# Why weekly rather than daily: the sitemap lists 1 fixed page that moves only
+# when somebody edits the HTML. Re-announcing the same URL every morning is
 # noise rather than a channel, and the quota is counted per URL.
 #
 # Why not on push: GitHub Pages deploys the push itself and takes a moment over it, so a

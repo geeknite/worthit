@@ -4,12 +4,4 @@
     <loc>https://worthit.geeknite.com/</loc>
     <changefreq>monthly</changefreq>
   </url>
-  <url>
-    <loc>https://worthit.geeknite.com/privacy.html</loc>
-    <changefreq>yearly</changefreq>
-  </url>
-  <url>
-    <loc>https://worthit.geeknite.com/legal.html</loc>
-    <changefreq>yearly</changefreq>
-  </url>
 </urlset>
