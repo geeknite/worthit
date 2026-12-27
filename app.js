@@ -59,39 +59,47 @@
         shareBtn: document.getElementById('shareBtn'),
         resultSection: document.getElementById('resultSection'),
         resultCard: document.getElementById('resultCard'),
-        resultIcon: document.getElementById('resultIcon'),
         resultTitle: document.getElementById('resultTitle'),
         recommendation: document.getElementById('recommendation'),
         resultExplanation: document.getElementById('resultExplanation'),
         scoreItems: document.getElementById('scoreItems'),
+        scaleMarker: document.getElementById('scaleMarker'),
+        tipping: document.getElementById('tipping'),
         finalScore: document.getElementById('finalScore')
     };
 
     // ========================================
     // SLIDER HANDLERS
     // ========================================
-    function initSliders() {
-        DOM.enjoyment.addEventListener('input', function() {
-            DOM.enjoymentValue.textContent = this.value;
-        });
+    const ENJOYMENT_WORDS = ['Miserable', 'Dull', 'Boring', 'Meh', 'Okay', 'Decent', 'Good', 'Great', 'Fantastic', 'Loving it'];
+    const BACKLOG_WORDS = ['Silent', 'Barely', 'A little', 'Some', 'Steady', 'Growing', 'Loud', 'Very loud', 'Shouting', 'Deafening'];
 
-        DOM.backlog.addEventListener('input', function() {
-            DOM.backlogValue.textContent = this.value;
-        });
+    function paintSlider(input, output, words) {
+        const v = Number(input.value);
+        const strong = document.createElement('b');
+        strong.textContent = v + '/10';
+        output.replaceChildren(words[v - 1] + ' ', strong);
+        input.setAttribute('aria-valuetext', `${v} out of 10, ${words[v - 1].toLowerCase()}`);
+        input.style.setProperty('--pct', ((v - 1) / 9) * 100 + '%');
+    }
+
+    function paintSliders() {
+        paintSlider(DOM.enjoyment, DOM.enjoymentValue, ENJOYMENT_WORDS);
+        paintSlider(DOM.backlog, DOM.backlogValue, BACKLOG_WORDS);
     }
 
     // ========================================
     // INPUT VALIDATION
     // ========================================
     const hourFields = [
-        [DOM.hoursPlayed, 'hours already played'],
-        [DOM.hoursRemaining, 'estimated hours remaining']
+        [DOM.hoursPlayed, 'the hours played'],
+        [DOM.hoursRemaining, 'the hours left']
     ];
 
     function clearValidation() {
         DOM.formError.textContent = '';
         for (const [input] of hourFields) {
-            input.closest('.input-group').classList.remove('error');
+            input.closest('.field').classList.remove('error');
             input.removeAttribute('aria-invalid');
             input.removeAttribute('aria-describedby');
         }
@@ -104,15 +112,15 @@
 
         for (const [input, name] of hourFields) {
             if (input.validity.valid) continue;
-            errors.push(`Enter ${name} from 0 to 9999 in half-hour increments.`);
-            input.closest('.input-group').classList.add('error');
+            errors.push(name);
+            input.closest('.field').classList.add('error');
             input.setAttribute('aria-invalid', 'true');
             input.setAttribute('aria-describedby', 'form-error');
             firstInvalid ??= input;
         }
 
         if (firstInvalid) {
-            DOM.formError.textContent = errors.join(' ');
+            DOM.formError.textContent = `Enter ${errors.join(' and ')}: 0 to 9999, half hours allowed.`;
             firstInvalid.focus();
         }
         return !firstInvalid;
@@ -128,9 +136,9 @@
         // 1. BASE SCORE: Enjoyment level (10-100)
         const baseScore = enjoyment * CONFIG.weights.baseEnjoyment;
         breakdown.push({
-            label: 'Base enjoyment score',
+            label: 'Enjoyment',
             value: baseScore,
-            calculation: `${enjoyment} × ${CONFIG.weights.baseEnjoyment}`
+            calculation: `${enjoyment} out of 10`
         });
 
         // 2. TIME INVESTMENT MODIFIER
@@ -145,9 +153,9 @@
             timeModifier = Math.round((investmentRatio - 0.5) * CONFIG.weights.timeInvestmentBonus * 2);
             
             breakdown.push({
-                label: 'Time investment modifier',
+                label: 'Progress',
                 value: timeModifier,
-                calculation: `${Math.round(investmentRatio * 100)}% invested`
+                calculation: `${Math.round(investmentRatio * 100)}% of the way through`
             });
         }
 
@@ -161,9 +169,9 @@
             remainingPenalty = -Math.round(hoursFactor * enjoymentFactor * CONFIG.weights.remainingTimepenalty);
             
             breakdown.push({
-                label: 'Long remaining time penalty',
+                label: 'Long road ahead',
                 value: remainingPenalty,
-                calculation: `${hoursRemaining}hrs left, enjoyment ${enjoyment}/10`
+                calculation: `${hoursRemaining} hours left and not much fun`
             });
         }
 
@@ -172,9 +180,9 @@
         // Scale: backlog 1 = no penalty, backlog 10 = max penalty
         const backlogPenalty = -Math.round(((backlog - 1) / 9) * CONFIG.weights.backlogPenaltyMax);
         breakdown.push({
-            label: 'Backlog pressure penalty',
+            label: 'Backlog',
             value: backlogPenalty,
-            calculation: `Pressure level: ${backlog}/10`
+            calculation: `Calling at ${backlog} out of 10`
         });
 
         // 5. COMPLETIONIST BONUS
@@ -182,9 +190,9 @@
         if (completionist) {
             completionistBonus = CONFIG.weights.completionistBonus;
             breakdown.push({
-                label: 'Completionist bonus',
+                label: 'Completionist',
                 value: completionistBonus,
-                calculation: 'Enabled'
+                calculation: 'You want the credits'
             });
         }
 
@@ -195,26 +203,22 @@
         finalScore = Math.max(0, Math.min(100, finalScore));
 
         // DETERMINE RECOMMENDATION
-        let recommendation, icon, explanation;
+        let recommendation, explanation;
         
         if (finalScore >= CONFIG.thresholds.finish) {
             recommendation = 'FINISH';
-            icon = '✅';
             explanation = generateFinishExplanation(inputs, finalScore);
         } else if (finalScore >= CONFIG.thresholds.pause) {
             recommendation = 'PAUSE';
-            icon = '⏸️';
             explanation = generatePauseExplanation(inputs, finalScore);
         } else {
             recommendation = 'ABANDON';
-            icon = '🚪';
             explanation = generateAbandonExplanation(inputs, finalScore);
         }
 
         return {
             score: Math.round(finalScore),
             recommendation,
-            icon,
             explanation,
             breakdown
         };
@@ -223,6 +227,10 @@
     // ========================================
     // EXPLANATION GENERATORS
     // ========================================
+    function hours(n) {
+        return n === 1 ? '1 hour' : `${n} hours`;
+    }
+
     function generateFinishExplanation(inputs, score) {
         const { enjoyment, hoursRemaining, hoursPlayed, completionist } = inputs;
         const explanations = [];
@@ -234,7 +242,7 @@
         }
 
         if (hoursPlayed > hoursRemaining) {
-            explanations.push(`You're past the halfway point — the finish line is closer than the start.`);
+            explanations.push(`You're past the halfway point, so the finish line is closer than the start.`);
         }
 
         if (completionist) {
@@ -242,7 +250,7 @@
         }
 
         if (hoursRemaining <= 5) {
-            explanations.push(`With only ~${hoursRemaining} hours left, you're almost there.`);
+            explanations.push(hoursRemaining > 0 ? `With about ${hours(hoursRemaining)} left, you're almost there.` : `There is nothing left to play, so go see the ending.`);
         }
 
         explanations.push(`Finishing this game will likely feel rewarding.`);
@@ -254,7 +262,7 @@
         const { enjoyment, hoursRemaining, backlog } = inputs;
         const explanations = [];
 
-        explanations.push(`Your situation is balanced — neither strongly for nor against finishing.`);
+        explanations.push(`It could go either way.`);
 
         if (enjoyment >= 5 && enjoyment <= 7) {
             explanations.push(`You're having an okay time, but nothing exceptional.`);
@@ -265,10 +273,10 @@
         }
 
         if (hoursRemaining > 15) {
-            explanations.push(`There's still significant time investment ahead.`);
+            explanations.push(`There is still a good stretch ahead.`);
         }
 
-        explanations.push(`Consider taking a break and revisiting later — you might return with fresh enthusiasm, or realize you don't miss it.`);
+        explanations.push(`Take a break and see if you miss it. If you don't, you have your answer.`);
 
         return explanations.join(' ');
     }
@@ -282,7 +290,7 @@
         }
 
         if (hoursRemaining > 20) {
-            explanations.push(`There are still ${hoursRemaining}+ hours ahead — that's a lot of time for something you're not enjoying.`);
+            explanations.push(`Another ${hours(hoursRemaining)} is a lot of time for something you're not enjoying.`);
         }
 
         if (backlog >= 7) {
@@ -290,10 +298,10 @@
         }
 
         if (hoursPlayed > 0) {
-            explanations.push(`The ${hoursPlayed} hours you've played aren't wasted — they taught you what you don't want.`);
+            explanations.push(`The ${hours(hoursPlayed)} you've played are spent either way.`);
         }
 
-        explanations.push(`Life's too short for mediocre games. Move on without guilt.`);
+        explanations.push(`Move on without guilt.`);
 
         return explanations.join(' ');
     }
@@ -301,57 +309,125 @@
     // ========================================
     // DISPLAY RESULTS
     // ========================================
-    function displayResults(result) {
-        // Update recommendation text
-        DOM.recommendation.textContent = result.recommendation;
-        DOM.recommendation.className = 'recommendation ' + result.recommendation.toLowerCase();
+    const VERDICTS = { FINISH: 'Finish it', PAUSE: 'Pause it', ABANDON: 'Drop it' };
 
-        // Update icon
-        DOM.resultIcon.textContent = result.icon;
+    // The nearest slider position, in each direction, that flips the verdict.
+    function findTippingPoints(inputs, current) {
+        const found = [];
+        for (const [key, phrase] of [['enjoyment', 'If you enjoyed it at'], ['backlog', 'If your backlog called at']]) {
+            for (const step of [1, -1]) {
+                for (let v = inputs[key] + step; v >= 1 && v <= 10; v += step) {
+                    const verdict = calculateDecision({ ...inputs, [key]: v }).recommendation;
+                    if (verdict === current) continue;
+                    found.push({ distance: Math.abs(v - inputs[key]), phrase, v, verdict });
+                    break;
+                }
+            }
+        }
+        return found.sort((a, b) => a.distance - b.distance).slice(0, 2);
+    }
 
-        // Update explanation
+    function el(tag, className, ...children) {
+        const node = document.createElement(tag);
+        if (className) node.className = className;
+        node.append(...children);
+        return node;
+    }
+
+    function displayResults(inputs, result) {
+        const verdict = VERDICTS[result.recommendation];
+        // The word is a live region: only touch it when it changes, or dragging a
+        // slider makes a screen reader repeat the same verdict.
+        if (DOM.recommendation.textContent !== verdict) DOM.recommendation.textContent = verdict;
+        DOM.resultCard.className = 'panel result-card ' + result.recommendation.toLowerCase();
+        DOM.finalScore.textContent = result.score;
+        DOM.scaleMarker.style.setProperty('--score', result.score + '%');
         DOM.resultExplanation.textContent = result.explanation;
 
-        // Update card styling
-        DOM.resultCard.className = 'result-card ' + result.recommendation.toLowerCase();
+        DOM.scoreItems.replaceChildren(...result.breakdown.map(item => {
+            const bar = el('i');
+            bar.style.width = Math.abs(item.value) + '%';
+            const track = el('span', 'score-bar' + (item.value < 0 ? ' negative-bar' : ''), ...(item.value ? [bar] : []));
+            track.setAttribute('aria-hidden', 'true');
+            const sign = item.value > 0 ? '+' : item.value < 0 ? '\u2212' : '';
+            const tone = item.value > 0 ? ' positive' : item.value < 0 ? ' negative' : '';
+            return el('div', 'score-item',
+                el('span', 'score-item-label', item.label, el('small', '', item.calculation)),
+                track,
+                el('span', 'score-item-value' + tone, sign + Math.abs(item.value)));
+        }));
 
-        // Build score breakdown
-        DOM.scoreItems.innerHTML = result.breakdown.map(item => `
-            <div class="score-item">
-                <span class="score-item-label">${item.label}</span>
-                <span class="score-item-value ${item.value >= 0 ? (item.value > 0 ? 'positive' : 'neutral') : 'negative'}">
-                    ${item.value >= 0 ? '+' : ''}${item.value}
-                </span>
-            </div>
-        `).join('');
+        const tips = findTippingPoints(inputs, result.recommendation);
+        DOM.tipping.replaceChildren(...(tips.length
+            ? tips.map(t => el('li', '', `${t.phrase} ${t.v}/10: `, el('b', '', VERDICTS[t.verdict].toLowerCase()), '.'))
+            : [el('li', '', 'No single slider flips this one. It is a clear call.')]));
+    }
 
-        // Update final score
-        DOM.finalScore.textContent = result.score;
+    function showEmpty() {
+        DOM.resultCard.className = 'panel result-card is-empty';
+        DOM.recommendation.textContent = 'Waiting for your hours';
+    }
 
-        // Show result section
-        DOM.resultSection.classList.remove('hidden');
+    function hasResult() {
+        return !DOM.resultCard.classList.contains('is-empty');
     }
 
     // ========================================
     // EVENT HANDLERS
     // ========================================
-    function calculateFromForm() {
-        return calculateDecision({
+    function showFromForm() {
+        const inputs = {
             hoursPlayed: DOM.hoursPlayed.valueAsNumber,
             hoursRemaining: DOM.hoursRemaining.valueAsNumber,
             enjoyment: parseInt(DOM.enjoyment.value, 10),
             backlog: parseInt(DOM.backlog.value, 10),
             completionist: DOM.completionist.checked
-        });
+        };
+        const result = calculateDecision(inputs);
+        displayResults(inputs, result);
+        return result;
+    }
+
+    // Once there is a verdict on screen, every change updates it in place.
+    function handleInput() {
+        paintSliders();
+        if (!hasResult()) return;
+        if (hourFields.every(([input]) => input.validity.valid)) {
+            clearValidation();
+            showFromForm();
+            updateUrl();
+        }
+    }
+
+    function handleExample(e) {
+        const [p, r, enjoyment, backlog, c] = e.currentTarget.dataset.example.split(',');
+        DOM.hoursPlayed.value = p;
+        DOM.hoursRemaining.value = r;
+        DOM.enjoyment.value = enjoyment;
+        DOM.backlog.value = backlog;
+        DOM.completionist.checked = c === '1';
+        clearValidation();
+        paintSliders();
+        showFromForm();
+        updateUrl();
+        revealResult();
+    }
+
+    // On a phone the verdict sits below the form.
+    function revealResult() {
+        const top = DOM.resultSection.getBoundingClientRect().top;
+        if (top > window.innerHeight * 0.6) {
+            window.scrollTo(0, window.scrollY + top - 12);
+        }
     }
 
     function handleCalculate() {
         if (!validateInputs()) return;
 
-        const result = calculateFromForm();
-        displayResults(result);
+        const result = showFromForm();
         updateUrl();
-        DOM.resultTitle.focus();
+        revealResult();
+        DOM.resultTitle.focus({ preventScroll: true });
 
         // Analytics placeholder (ready for Google Analytics, Plausible, etc.)
         if (typeof gtag !== 'undefined') {
@@ -403,13 +479,12 @@
         DOM.hoursPlayed.value = p;
         DOM.hoursRemaining.value = r;
         DOM.enjoyment.value = Math.round(e);
-        DOM.enjoymentValue.textContent = String(Math.round(e));
         DOM.backlog.value = Math.round(b);
-        DOM.backlogValue.textContent = String(Math.round(b));
         DOM.completionist.checked = params.get('c') === '1';
 
         if (validateInputs()) {
-            displayResults(calculateFromForm());
+            showFromForm();
+            revealResult();
         }
     }
 
@@ -429,7 +504,7 @@
     function handleShare() {
         const url = buildShareUrl();
         const text = 'Is it worth finishing this game? My verdict: ' +
-            DOM.recommendation.textContent.trim();
+            DOM.recommendation.textContent.trim().toLowerCase() + '.';
 
         if (navigator.share) {
             navigator.share({
@@ -451,15 +526,13 @@
         DOM.hoursPlayed.value = '';
         DOM.hoursRemaining.value = '';
         DOM.enjoyment.value = 5;
-        DOM.enjoymentValue.textContent = '5';
         DOM.backlog.value = 5;
-        DOM.backlogValue.textContent = '5';
         DOM.completionist.checked = false;
 
         clearValidation();
 
-        // Hide results
-        DOM.resultSection.classList.add('hidden');
+        paintSliders();
+        showEmpty();
 
         try {
             history.replaceState(null, '', location.pathname);
@@ -472,17 +545,13 @@
     // INITIALIZATION
     // ========================================
     function init() {
-        initSliders();
-
         DOM.calculateBtn.addEventListener('click', handleCalculate);
         DOM.resetBtn.addEventListener('click', handleReset);
         DOM.shareBtn.addEventListener('click', handleShare);
-        DOM.completionist.addEventListener('change', function() {
-            if (DOM.resultSection.classList.contains('hidden')) return;
-            if (hourFields.every(([input]) => input.validity.valid)) {
-                displayResults(calculateFromForm());
-            }
-        });
+        for (const input of [DOM.hoursPlayed, DOM.hoursRemaining, DOM.enjoyment, DOM.backlog, DOM.completionist]) {
+            input.addEventListener('input', handleInput);
+        }
+        document.querySelectorAll('[data-example]').forEach(b => b.addEventListener('click', handleExample));
 
         // Allow Enter key to trigger calculation
         document.querySelectorAll('input[type="number"]').forEach(input => {
@@ -499,6 +568,7 @@
         }
 
         loadFromUrl();
+        paintSliders();
     }
 
     // Start the app when DOM is ready
